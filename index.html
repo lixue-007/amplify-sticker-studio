@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sticker Studio · 贴纸上架助手</title>
+<meta name="description" content="上传一张图或输入一句话，浏览器端自动去背景，导出 2800×2800 透明 PNG，并自动生成 Redbubble 上架用的标题、标签和描述。全部本地运行，图片不上传服务器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">✦</span>
+    <div>
+      <h1>Sticker Studio <span class="sub">贴纸上架助手</span></h1>
+      <p class="tagline">上传图片或输入一句话 → 去背景 → 导出 2800×2800 透明 PNG → 自动生成上架文案</p>
+    </div>
+  </div>
+  <div class="privacy">🔒 全部在浏览器本地运行，图片不会上传到任何服务器</div>
+</header>
+
+<main class="layout">
+  <!-- 左：输入区 -->
+  <section class="panel input-panel">
+    <div class="tabs" role="tablist">
+      <button id="tabImage" class="tab active" role="tab" aria-selected="true">🖼️ 上传图片</button>
+      <button id="tabText" class="tab" role="tab" aria-selected="false">✏️ 输入一句话</button>
+    </div>
+
+    <!-- 图片模式 -->
+    <div id="paneImage" class="pane">
+      <div id="dropzone" class="dropzone" tabindex="0">
+        <div class="dz-icon">📷</div>
+        <p><strong>把图片拖到这里</strong>，或 <button type="button" id="pickFile" class="link-btn">点此选择文件</button></p>
+        <p class="hint">支持 JPG / PNG / WebP。建议用主体清晰、背景简单的图，去背景效果最好。</p>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+      </div>
+      <div id="imgMeta" class="img-meta hidden"></div>
+    </div>
+
+    <!-- 文字模式 -->
+    <div id="paneText" class="pane hidden">
+      <label class="field-label" for="phraseInput">贴纸上的文字（中英文都行）</label>
+      <input id="phraseInput" class="text-input" type="text" maxlength="40" placeholder="例如：Good Vibes Only / 今天也要加油鸭">
+      <div class="row">
+        <div class="field">
+          <label class="field-label" for="textColor">文字颜色</label>
+          <input id="textColor" type="color" value="#ff5a8a">
+        </div>
+        <div class="field">
+          <label class="field-label" for="outlineColor">描边颜色</label>
+          <input id="outlineColor" type="color" value="#ffffff">
+        </div>
+        <div class="field">
+          <label class="field-label" for="bgShape">底色形状</label>
+          <select id="bgShape">
+            <option value="none">无底色（透明）</option>
+            <option value="circle">圆形徽章</option>
+            <option value="rounded">圆角方块</option>
+          </select>
+        </div>
+      </div>
+      <button id="renderTextBtn" class="btn primary" type="button">生成文字贴纸</button>
+      <p class="hint">文字贴纸用粗圆体 + 白色描边渲染，经典贴纸造型，可直接导出透明 PNG。</p>
+    </div>
+
+    <!-- 去背景 -->
+    <div id="bgTools" class="bg-tools hidden">
+      <h2>去背景</h2>
+      <button id="aiRemoveBtn" class="btn primary" type="button">🤖 AI 一键去背景（本地模型）</button>
+      <p id="aiStatus" class="status"></p>
+      <details class="manual">
+        <summary>手动去底色（AI 失败或纯色背景时用）</summary>
+        <p class="hint">在预览图上点一下背景取色，再调容差。适合纯色 / 白底图片。</p>
+        <div class="row">
+          <div class="field">
+            <label class="field-label" for="tolRange">容差 <span id="tolVal">48</span></label>
+            <input id="tolRange" type="range" min="5" max="160" value="48">
+          </div>
+          <button id="manualRemoveBtn" class="btn" type="button">按取色去底</button>
+          <button id="resetBtn" class="btn ghost" type="button">恢复原图</button>
+        </div>
+        <p id="pickedColor" class="status">未取色：先点预览图上的背景区域</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- 中：预览区 -->
+  <section class="panel preview-panel">
+    <h2>预览 <span class="dim">（棋盘格 = 透明区域）</span></h2>
+    <div class="canvas-wrap checker">
+      <canvas id="previewCanvas" width="900" height="900"></canvas>
+    </div>
+    <p id="previewStatus" class="status">还没有内容：上传图片或输入一句话开始。</p>
+    <div class="export-row">
+      <button id="downloadPngBtn" class="btn primary" type="button" disabled>⬇ 下载 PNG（2800×2800 透明）</button>
+      <button id="downloadAllBtn" class="btn accent" type="button" disabled>📦 一键下载全部上架材料（ZIP）</button>
+    </div>
+  </section>
+
+  <!-- 右：上架文案 -->
+  <section class="panel listing-panel">
+    <h2>上架文案 <span class="dim">（Redbubble 规范，可直接改）</span></h2>
+    <label class="field-label" for="promptInput">描述你的贴纸（中英文都行，用于生成文案）</label>
+    <input id="promptInput" class="text-input" type="text" maxlength="120"
+      placeholder="例如：orange tabby cat waving hello / 橘猫招手">
+    <button id="genListingBtn" class="btn" type="button">✨ 生成标题 / 标签 / 描述</button>
+
+    <label class="field-label" for="titleOut">标题 Title</label>
+    <input id="titleOut" class="text-input" type="text" placeholder="Cute … Kawaii Sticker">
+
+    <label class="field-label" for="tagsOut">标签 Tags（15 个，逗号分隔） <span id="tagCount" class="dim"></span></label>
+    <textarea id="tagsOut" rows="4" placeholder="cute cat sticker, kawaii cat, …"></textarea>
+
+    <label class="field-label" for="descOut">描述 Description</label>
+    <textarea id="descOut" rows="4" placeholder="A cute … Perfect for laptops, water bottles, and notebooks."></textarea>
+
+    <button id="copyListingBtn" class="btn" type="button">📋 复制全部文案</button>
+    <p id="copyStatus" class="status"></p>
+
+    <div class="spec-box">
+      <strong>Redbubble 上架规格</strong>
+      <ul>
+        <li>图片：2800×2800 透明 PNG</li>
+        <li>标题：英文，含主体 + kawaii / sticker</li>
+        <li>标签：最多 15 个，本工具默认生成 15 个</li>
+        <li>分成：默认 10.0%（实测，不是 20%）</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>Sticker Studio · 为独立贴纸卖家做的免费小工具 · 图片与文案全部在你的浏览器里生成，不上传服务器 · Built for the AWS Amplify “Amplify Your Ideas” hackathon (#commercial-potential)</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
