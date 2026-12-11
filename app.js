@@ -424,7 +424,7 @@ function generateListing() {
   // 描述：受众按动物走，非动物不写 cat lovers
   const audience = animal === 'cat' ? 'cat lovers' : animal === 'dog' ? 'dog lovers' : 'sticker lovers';
   const descSubject = subjLower.replace(/ sticker$/, '');
-  descOut.value = `A cute ${descSubject} sticker, designed in a sweet kawaii style. Perfect for ${audience} and sticker collectors — stick it on your laptop, water bottle, notebook, or journal. Printed on durable, weather-resistant vinyl.`;
+  descOut.value = `A cute ${descSubject} sticker, designed in a sweet kawaii style. Perfect for ${audience} and sticker collectors — stick it on your laptop, water bottle, notebook, or journal. Printed on durable, weather-resistant vinyl.`.replace(/A cute cute /i, 'A cute ');
   setStatus(copyStatus, '');
 }
 genListingBtn.addEventListener('click', generateListing);

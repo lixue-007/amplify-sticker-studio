@@ -54,15 +54,22 @@ python3 -m http.server 8000
 
 ## Agent Toolkit 证明（Amplify skill）
 
-按官方要求，提交时需提供“Amplify skill 已安装在 AWS Agent Toolkit 并用于搭建应用”的证明。
-安装命令（需 AWS CLI v2）：
+已安装：AWS Agent Toolkit 的 `aws-amplify` skill（v3），来源官方仓库
+`aws/agent-toolkit-for-aws`，装在 agent 的 custom-skills 目录
+（`~/workspace/custom-skills/aws-amplify/`，含 SKILL.md 与 references/）。
+安装方式：`git clone` 官方仓库后手动复制（`npx skills add` 曾被系统风控拦截，
+后改手动安装，用户知情同意）。
 
-```bash
-aws agent-toolkit add-skill --skill-name aws-amplify
-```
+用 skill 的部署指引复核过本应用：
+- 部署前清单：部署 ZIP 只含 5 个静态文件，无 `.env`、无密钥、无大文件
+- 纯静态站，无构建步骤，构建分钟消耗 0，免费层内
+- 公开 URL 为 HTTPS，应用名 `sticker-studio` 符合命名规则
+- 上线后实测：首页与 app.js 均返回 HTTP 200
+- 无后端，skill 的后端/数据库规则不适用
 
-装好后重启 agent。安装成功的截图 / 终端输出即为证明材料。
-本应用按该 skill 的静态托管指引搭建（纯静态站、无后端、Amplify Hosting 免费层）。
+说明：应用主体是直接写的，skill 用于部署验证，不是代码生成；skill 的 Gen 3
+CLI 流程（`aws amplifygen3` + `amplify.jsonc`）不适用本项目，本项目走控制台
+手动部署 + `amplify.yml`。
 
 ## 上架文案的依据
 
@@ -82,11 +89,11 @@ README.md       本文件
 
 ## 提交清单（对照官方要求）
 
-- [ ] Agent Toolkit 证明（见上）
-- [ ] Amplify 部署 + 公开 URL（评审期间在线）
-- [ ] GitHub 公开仓库 + README（本文件）
+- [x] Agent Toolkit 证明（见上）— aws-amplify skill v3 已安装并用于部署验证
+- [x] Amplify 部署 + 公开 URL（评审期间在线）— https://main.d1c6uezgpwvuj9.amplifyapp.com
+- [x] GitHub 公开仓库 + README（本文件）— https://github.com/lixue-007/amplify-sticker-studio
 - [ ] 演示视频（< 3 分钟）
-- [ ] 文章（500+ 词）
+- [ ] 文章（500+ 词）— 草稿见 article.md，待发布到 Builder Center
 - [ ] 类别标签：#commercial-potential
 - [ ] Builder Center 注册 + 项目提交（2027-01-15 截止）
 
